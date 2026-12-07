@@ -718,13 +718,13 @@ async function openDetail(id) {
    ========================================================= */
 function announcementReadKey(id){return `kuolie-announcement-read-${id}`;}
 function hasReadAnnouncement(id){
-  return state.announcementReads.has(id)||localStorage.getItem(announcementReadKey(id))==='1';
+  return state.user ? state.announcementReads.has(id) : localStorage.getItem(announcementReadKey(id))==='1';
 }
 async function loadAnnouncements(){
   if(!els.announcementArea)return;
   const {data,error}=await supabase.from('announcements')
     .select('id,title,body,severity,pinned,publish_at,created_at')
-    .eq('status','published').lte('publish_at',new Date().toISOString())
+    .in('status',['published','scheduled']).lte('publish_at',new Date().toISOString())
     .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
     .order('pinned',{ascending:false}).order('publish_at',{ascending:false}).limit(5);
   if(error){console.warn('[announcements] load failed:',error.message);return;}
@@ -753,9 +753,8 @@ function renderAnnouncements(){
   }).join('');
 }
 async function markAnnouncementRead(id){
-  state.announcementReads.add(id);
-  localStorage.setItem(announcementReadKey(id),'1');
   if(state.user){
+    state.announcementReads.add(id);
     const {error}=await supabase.from('announcement_reads').insert({announcement_id:id,user_id:state.user.id});
     if(error&&error.code!=='23505')console.warn('[announcements] read receipt failed:',error.message);
   }
