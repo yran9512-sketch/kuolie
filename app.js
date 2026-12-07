@@ -71,6 +71,7 @@ const els = {
 
   // 详情弹窗
   detailModal: $('detail-modal'),
+  announcementArea: $('announcement-area'),
   detailContent: $('detail-content'),
 };
 
@@ -85,6 +86,8 @@ const state = {
   contacts: [],
   people: [],
   authMode: 'signin',
+  announcements: [],
+  announcementReads: new Set(),
 };
 
 /* =========================================================
@@ -709,11 +712,67 @@ async function openDetail(id) {
   els.detailContent.innerHTML = detailHtml(person, data ?? []);
 }
 
+
+/* =========================================================
+   全站播报
+   ========================================================= */
+function announcementReadKey(id){return `kuolie-announcement-read-${id}`;}
+function hasReadAnnouncement(id){
+  return state.user ? state.announcementReads.has(id) : localStorage.getItem(announcementReadKey(id))==='1';
+}
+async function loadAnnouncements(){
+  if(!els.announcementArea)return;
+  const {data,error}=await supabase.from('announcements')
+    .select('id,title,body,severity,pinned,publish_at,created_at')
+    .in('status',['published','scheduled']).lte('publish_at',new Date().toISOString())
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    .order('pinned',{ascending:false}).order('publish_at',{ascending:false}).limit(5);
+  if(error){console.warn('[announcements] load failed:',error.message);return;}
+  state.announcements=data??[];
+  state.announcementReads=new Set();
+  if(state.user&&state.announcements.length){
+    const ids=state.announcements.map(a=>a.id);
+    const {data:reads}=await supabase.from('announcement_reads').select('announcement_id').in('announcement_id',ids).eq('user_id',state.user.id);
+    (reads??[]).forEach(r=>state.announcementReads.add(r.announcement_id));
+  }
+  renderAnnouncements();
+}
+function renderAnnouncements(){
+  if(!els.announcementArea)return;
+  const visible=state.announcements.filter(a=>!hasReadAnnouncement(a.id));
+  if(!visible.length){els.announcementArea.innerHTML='';return;}
+  els.announcementArea.innerHTML=visible.map(a=>{
+    const important=a.severity!=='normal';
+    const label=a.severity==='urgent'?'紧急通知':a.severity==='important'?'重要公告':'全站播报';
+    const read=hasReadAnnouncement(a.id);
+    return `<article class="announcement-item" data-severity="${esc(a.severity)}">
+      <div class="announcement-kicker">◈ ${label}</div>
+      <div class="announcement-copy"><strong>${esc(a.title)}</strong><p>${esc(a.body)}</p><div class="announcement-meta">${esc(new Date(a.publish_at).toLocaleString())}${a.pinned?' · 置顶':''}</div></div>
+      <div class="announcement-actions">${important?'<button class="ack" data-ann-read="'+esc(a.id)+'">'+(read?'已确认':'我已阅读')+'</button>':'<button data-ann-dismiss="'+esc(a.id)+'">关闭</button>'}</div>
+    </article>`;
+  }).join('');
+}
+async function markAnnouncementRead(id){
+  if(!state.user){localStorage.setItem(announcementReadKey(id),'1');}
+  if(state.user){
+    state.announcementReads.add(id);
+    const {error}=await supabase.from('announcement_reads').insert({announcement_id:id,user_id:state.user.id});
+    if(error&&error.code!=='23505')console.warn('[announcements] read receipt failed:',error.message);
+  }
+  renderAnnouncements();
+}
+
 /* =========================================================
    事件绑定
    ========================================================= */
 
 function bindEvents() {
+  els.announcementArea?.addEventListener('click',async e=>{
+    const read=e.target.closest('[data-ann-read]');
+    const dismiss=e.target.closest('[data-ann-dismiss]');
+    if(read)await markAnnouncementRead(read.dataset.annRead);
+    if(dismiss)await markAnnouncementRead(dismiss.dataset.annDismiss);
+  });
   els.detailContent.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-report-user]');
     if (!button) return;
@@ -796,7 +855,7 @@ async function init() {
       state.profile = null;
       state.contacts = [];
       refreshAuthUI();
-      window.setTimeout(() => { void loadPeople(); }, 0);
+      window.setTimeout(() => { void Promise.all([loadPeople(),loadAnnouncements()]); }, 0);
       return;
     }
 
@@ -808,7 +867,7 @@ async function init() {
         void (async () => {
           await loadMyProfile();
           refreshAuthUI();
-          await loadPeople();
+          await Promise.all([loadPeople(),loadAnnouncements()]);
         })();
       }, 0);
       return;
@@ -824,7 +883,7 @@ async function init() {
   if (error) console.warn('[auth] 读取会话失败：', error.message);
 
   await syncAuth(data?.session ?? null);
-  await loadPeople();
+  await Promise.all([loadPeople(),loadAnnouncements()]);
 }
 
 init().catch((err) => {
