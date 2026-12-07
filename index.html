@@ -108,6 +108,21 @@
     <div class="modal-card detail-card"><button class="modal-close" data-close="detail">×</button><div id="detail-content"></div></div>
   </div>
 
+  <style>
+    /* iOS Safari：允许单指页面平移，不允许网页手势缩放 */
+    html, body { touch-action: pan-x pan-y; }
+  </style>
+  <script>
+    (() => {
+      const stopMultiTouch = (event) => {
+        if (event.touches && event.touches.length > 1) event.preventDefault();
+      };
+      document.addEventListener('touchstart', stopMultiTouch, { passive: false });
+      document.addEventListener('touchmove', stopMultiTouch, { passive: false });
+      document.addEventListener('gesturestart', (event) => event.preventDefault(), { passive: false });
+      document.addEventListener('gesturechange', (event) => event.preventDefault(), { passive: false });
+    })();
+  </script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
