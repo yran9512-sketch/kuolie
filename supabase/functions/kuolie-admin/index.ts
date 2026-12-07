@@ -1,118 +1,30 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-
-const ADMIN_ID = "ed0e0a0e-21c7-4ca3-950f-78416c8099cf";
-const cors = {
-  "Access-Control-Allow-Origin": "https://kuolie.netlify.app",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-
-function keyFromEnv(name: string, legacy: string) {
-  try {
-    const keys = JSON.parse(Deno.env.get(name) ?? "{}");
-    if (keys.default) return keys.default;
-  } catch { /* legacy key fallback */ }
-  return Deno.env.get(legacy) ?? "";
-}
-
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  const auth = req.headers.get("Authorization") ?? "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token) return json({ error: "需要登录" }, 401);
-
-  const url = Deno.env.get("SUPABASE_URL") ?? "";
-  const publishable = keyFromEnv("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
-  const secret = keyFromEnv("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !publishable || !secret) return json({ error: "后台服务配置不完整" }, 500);
-
-  const caller = createClient(url, publishable, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: authData, error: authError } = await caller.auth.getUser(token);
-  if (authError || authData.user?.id !== ADMIN_ID) return json({ error: "无管理员权限" }, 403);
-
-  const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-  let body: Record<string, unknown>;
-  try { body = await req.json(); } catch { return json({ error: "无效请求" }, 400); }
-  const action = String(body.action ?? "");
-  const targetId = typeof body.userId === "string" ? body.userId : null;
-  const log = async (name: string, target: string | null, details: Record<string, unknown> = {}) => {
-    const { error } = await admin.from("admin_logs").insert({ actor_id: ADMIN_ID, action: name, target_user_id: target, details });
-    if (error) console.error("admin log write failed", error.message);
-  };
-
-  try {
-    if (action === "dashboard") {
-      const [users, profiles, reports, logs] = await Promise.all([
-        admin.auth.admin.listUsers({ page: 1, perPage: 500 }),
-        admin.from("profiles").select("id", { count: "exact", head: true }).eq("is_public", true),
-        admin.from("reports").select("id", { count: "exact", head: true }).eq("status", "pending"),
-        admin.from("admin_logs").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 7 * 86400000).toISOString()),
-      ]);
-      if (users.error) throw users.error;
-      return json({ users: users.data.users.length, profiles: profiles.count ?? 0, reports: reports.count ?? 0, actions: logs.count ?? 0 });
-    }
-    if (action === "users") {
-      const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 500 });
-      if (error) throw error;
-      const ids = data.users.map(u => u.id);
-      const { data: profiles, error: pErr } = ids.length
-        ? await admin.from("profiles").select("id,nickname,created_at,is_public").in("id", ids)
-        : { data: [], error: null };
-      if (pErr) throw pErr;
-      const byId = new Map((profiles ?? []).map(p => [p.id, p]));
-      return json({ users: data.users.map(u => ({ id: u.id, email: u.email, created_at: u.created_at, banned_until: u.banned_until ?? null, profile: byId.get(u.id) ?? null })) });
-    }
-    if (action === "reports") {
-      const { data, error } = await admin.from("reports").select("*").order("created_at", { ascending: false }).limit(200);
-      if (error) throw error;
-      return json({ reports: data ?? [] });
-    }
-    if (action === "logs") {
-      const { data, error } = await admin.from("admin_logs").select("id,action,target_user_id,details,created_at").order("created_at", { ascending: false }).limit(100);
-      if (error) throw error;
-      return json({ logs: data ?? [] });
-    }
-    if (["hide_profile", "delete_profile"].includes(action)) {
-      if (!targetId || targetId === ADMIN_ID) return json({ error: "目标账号无效" }, 400);
-      const result = action === "hide_profile"
-        ? await admin.from("profiles").update({ is_public: false }).eq("id", targetId)
-        : await admin.from("profiles").delete().eq("id", targetId);
-      if (result.error) throw result.error;
-      await log(action, targetId);
-      return json({ ok: true });
-    }
-    if (["ban_user", "unban_user"].includes(action)) {
-      if (!targetId || targetId === ADMIN_ID) return json({ error: "目标账号无效" }, 400);
-      const { error } = await admin.auth.admin.updateUserById(targetId, { ban_duration: action === "ban_user" ? "720h" : "none" });
-      if (error) throw error;
-      await log(action, targetId, { duration: action === "ban_user" ? "30 days" : "none" });
-      return json({ ok: true });
-    }
-    if (action === "send_reset") {
-      if (!targetId || targetId === ADMIN_ID) return json({ error: "目标账号无效" }, 400);
-      const { data: target, error: getErr } = await admin.auth.admin.getUserById(targetId);
-      if (getErr || !target.user?.email) throw getErr ?? new Error("用户邮箱不存在");
-      const { error } = await admin.auth.resetPasswordForEmail(target.user.email, { redirectTo: "https://kuolie.netlify.app/" });
-      if (error) throw error;
-      await log("send_password_reset", targetId);
-      return json({ ok: true });
-    }
-    if (action === "resolve_report") {
-      const reportId = String(body.reportId ?? "");
-      const status = String(body.status ?? "");
-      if (!reportId || !["reviewed", "dismissed", "actioned"].includes(status)) return json({ error: "举报参数无效" }, 400);
-      const { error } = await admin.from("reports").update({ status, resolved_at: new Date().toISOString() }).eq("id", reportId);
-      if (error) throw error;
-      await log("resolve_report", null, { reportId, status });
-      return json({ ok: true });
-    }
-    return json({ error: "不支持的操作" }, 400);
-  } catch (err) {
-    console.error("admin action failed", err);
-    return json({ error: err instanceof Error ? err.message : "后台操作失败" }, 500);
-  }
+const ADMIN_ID="ed0e0a0e-21c7-4ca3-950f-78416c8099cf";
+const cors={"Access-Control-Allow-Origin":"https://kuolie.netlify.app","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
+function key(name:string,legacy:string){try{const v=JSON.parse(Deno.env.get(name)??"{}");if(v.default)return v.default}catch{}return Deno.env.get(legacy)??""}
+Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return json({error:"Method not allowed"},405);
+const token=(req.headers.get("Authorization")??"").replace(/^Bearer\s+/i,"");if(!token)return json({error:"需要登录"},401);
+const url=Deno.env.get("SUPABASE_URL")??"",pub=key("SUPABASE_PUBLISHABLE_KEYS","SUPABASE_ANON_KEY"),secret=key("SUPABASE_SECRET_KEYS","SUPABASE_SERVICE_ROLE_KEY");if(!url||!pub||!secret)return json({error:"后台服务配置不完整"},500);
+const caller=createClient(url,pub,{auth:{persistSession:false,autoRefreshToken:false}});const {data:a,error:ae}=await caller.auth.getUser(token);if(ae||a.user?.id!==ADMIN_ID)return json({error:"无管理员权限"},403);
+const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});let b:Record<string,unknown>;try{b=await req.json()}catch{return json({error:"无效请求"},400)}
+const action=String(b.action??""),uid=typeof b.userId==="string"?b.userId:"";
+const log=async(name:string,target:string|null,details:Record<string,unknown>={})=>{const {error}=await db.from("admin_logs").insert({actor_id:ADMIN_ID,action:name,target_user_id:target,details});if(error)console.error("log failure",error.message)};
+try{
+if(action==="dashboard"){const [u,p,r,l]=await Promise.all([db.auth.admin.listUsers({page:1,perPage:500}),db.from("profiles").select("id",{count:"exact",head:true}).eq("is_public",true),db.from("reports").select("id",{count:"exact",head:true}).eq("status","pending"),db.from("admin_logs").select("id",{count:"exact",head:true}).gte("created_at",new Date(Date.now()-604800000).toISOString())]);if(u.error)throw u.error;return json({users:u.data.users.length,profiles:p.count??0,reports:r.count??0,actions:l.count??0})}
+if(action==="users"){const {data,error}=await db.auth.admin.listUsers({page:1,perPage:500});if(error)throw error;const ids=data.users.map(u=>u.id);const {data:ps,error:pe}=ids.length?await db.from("profiles").select("id,nickname,created_at,is_public").in("id",ids):{data:[],error:null};if(pe)throw pe;const map=new Map((ps??[]).map(p=>[p.id,p]));return json({users:data.users.map(u=>({id:u.id,email:u.email,created_at:u.created_at,banned_until:u.banned_until??null,profile:map.get(u.id)??null}))})}
+if(action==="user_detail"){if(!uid||uid===ADMIN_ID)return json({error:"目标账号无效"},400);const [u,p,c,w]=await Promise.all([db.auth.admin.getUserById(uid),db.from("profiles").select("*").eq("id",uid).maybeSingle(),db.from("contacts").select("id,platform,value,is_public").eq("user_id",uid),db.from("user_warnings").select("id,reason,created_at").eq("user_id",uid).order("created_at",{ascending:false})]);if(u.error)throw u.error;if(p.error||c.error||w.error)throw p.error??c.error??w.error;return json({user:{id:u.data.user.id,email:u.data.user.email,created_at:u.data.user.created_at,banned_until:u.data.user.banned_until??null,profile:p.data},contacts:c.data??[],warnings:w.data??[]})}
+if(action==="reports"){const {data,error}=await db.from("reports").select("*").order("created_at",{ascending:false}).limit(200);if(error)throw error;return json({reports:data??[]})}
+if(action==="logs"){const {data,error}=await db.from("admin_logs").select("id,action,target_user_id,details,created_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;return json({logs:data??[]})}
+if(["hide_profile","restore_profile","delete_profile"].includes(action)){if(!uid||uid===ADMIN_ID)return json({error:"目标账号无效"},400);const q=action==="delete_profile"?await db.from("profiles").delete().eq("id",uid):await db.from("profiles").update({is_public:action==="restore_profile"}).eq("id",uid);if(q.error)throw q.error;await log(action,uid);return json({ok:true})}
+if(action==="update_profile"){if(!uid||uid===ADMIN_ID)return json({error:"目标账号无效"},400);const p=b.profile as Record<string,unknown>;if(!p||typeof p.nickname!=="string"||p.nickname.trim().length<1||p.nickname.length>40||!(p.age===null||(Number.isInteger(p.age)&&Number(p.age)>=13&&Number(p.age)<=120))||typeof p.region!=="string"||p.region.length>80||typeof p.bio!=="string"||p.bio.length>500||typeof p.is_public!=="boolean")return json({error:"资料格式不正确"},400);const {error}=await db.from("profiles").update({nickname:p.nickname.trim(),age:p.age,region:p.region||null,bio:p.bio,is_public:p.is_public,updated_at:new Date().toISOString()}).eq("id",uid);if(error)throw error;await log(action,uid,{nickname:p.nickname,is_public:p.is_public});return json({ok:true})}
+if(action==="delete_contact"){const id=String(b.contactId??"");if(!id)return json({error:"联系方式 ID 无效"},400);const {data,error}=await db.from("contacts").select("user_id").eq("id",id).maybeSingle();if(error||!data)return json({error:"联系方式不存在"},404);if(data.user_id===ADMIN_ID)return json({error:"不能删除管理员自己的联系方式"},400);const {error:del}=await db.from("contacts").delete().eq("id",id);if(del)throw del;await log(action,data.user_id,{contactId:id});return json({ok:true})}
+if(action==="warn_user"){const reason=String(b.reason??"").trim();if(!uid||uid===ADMIN_ID||reason.length<1||reason.length>1000)return json({error:"警告参数无效"},400);const {error}=await db.from("user_warnings").insert({user_id:uid,actor_id:ADMIN_ID,reason});if(error)throw error;await log(action,uid,{reason});return json({ok:true})}
+if(action==="ban_user"){const duration=String(b.duration??""),reason=String(b.reason??"").trim();const durations:Record<string,string>={"1d":"24h","3d":"72h","7d":"168h","30d":"720h","permanent":"876000h"};if(!uid||uid===ADMIN_ID||!durations[duration]||!reason)return json({error:"封禁参数无效"},400);const {error}=await db.auth.admin.updateUserById(uid,{ban_duration:durations[duration]});if(error)throw error;await log(action,uid,{duration,reason});return json({ok:true})}
+if(action==="unban_user"){if(!uid||uid===ADMIN_ID)return json({error:"目标账号无效"},400);const {error}=await db.auth.admin.updateUserById(uid,{ban_duration:"none"});if(error)throw error;await log(action,uid);return json({ok:true})}
+if(action==="send_reset"){if(!uid||uid===ADMIN_ID)return json({error:"目标账号无效"},400);const {data,error}=await db.auth.admin.getUserById(uid);if(error||!data.user.email)throw error??new Error("邮箱不存在");const {error:e}=await db.auth.resetPasswordForEmail(data.user.email,{redirectTo:"https://kuolie.netlify.app/"});if(e)throw e;await log(action,uid);return json({ok:true})}
+if(action==="delete_user"){if(!uid||uid===ADMIN_ID||b.confirmation!=="DELETE")return json({error:"删除确认不正确"},400);await log(action,uid,{permanent:true});const {error}=await db.auth.admin.deleteUser(uid);if(error)throw error;return json({ok:true})}
+if(action==="resolve_report"){const id=String(b.reportId??""),status=String(b.status??"");if(!id||!["reviewed","dismissed","actioned"].includes(status))return json({error:"举报参数无效"},400);const {error}=await db.from("reports").update({status,resolved_at:new Date().toISOString()}).eq("id",id);if(error)throw error;await log(action,null,{reportId:id,status});return json({ok:true})}
+return json({error:"不支持的操作"},400)
+}catch(e){console.error("admin action failed",e);return json({error:e instanceof Error?e.message:"后台操作失败"},500)}
 });
