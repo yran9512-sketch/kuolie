@@ -16,7 +16,7 @@ create index announcements_publication_idx on public.announcements(status,pinned
 alter table public.announcements enable row level security;
 create policy "Published announcements are public"
 on public.announcements for select to anon, authenticated
-using (status='published' and publish_at<=now() and (expires_at is null or expires_at>now()));
+using (status in ('published','scheduled') and publish_at<=now() and (expires_at is null or expires_at>now()));
 grant select on public.announcements to anon, authenticated;
 
 create table public.announcement_reads (
