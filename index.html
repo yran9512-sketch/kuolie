@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111114">
+  <meta name="description" content="扩列 · FIND YOUR PEOPLE，认识新朋友。">
+  <title>扩列 — FIND YOUR PEOPLE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-mark">扩</span><span>扩列<span class="brand-dot">.</span><small>FIND YOUR PEOPLE</small></span></a>
+    <nav><a href="#discover">发现</a><a href="#how">关于</a></nav>
+    <div class="top-actions">
+      <span id="user-label" class="user-label"></span>
+      <button id="auth-open" class="btn btn-quiet">登录 / 注册</button>
+      <button id="logout" class="btn btn-quiet hidden">退出</button>
+      <button id="profile-open" class="btn btn-primary">＋ 发布资料</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="eyebrow"><span class="live-dot"></span> MEET SOMEONE NEW</div>
+      <h1>世界很大，<br><span>认识一下。</span></h1>
+      <p>分享一点关于自己的信息，遇见有趣的人。</p>
+      <div class="hero-actions">
+        <button id="hero-join" class="btn btn-primary btn-large">创建我的名片 <span>↗</span></button>
+        <a class="text-link" href="#discover">随便逛逛 ↓</a>
+      </div>
+      <div class="hero-note"><span>✳</span> 真诚认识 · 自由表达 · 尊重边界</div>
+    </section>
+
+    <section id="discover" class="discover section-wrap">
+      <div class="section-heading">
+        <div><div class="eyebrow">THE COMMUNITY</div><h2>发现新朋友</h2><p>看看今天会遇见谁。</p></div>
+        <div class="count-pill"><span class="live-dot"></span><span id="member-count">正在加载</span></div>
+      </div>
+      <div class="filters">
+        <label class="search-box"><span>⌕</span><input id="search" type="search" placeholder="搜索昵称、地区或兴趣"></label>
+        <select id="region-filter"><option value="">所有地区</option></select>
+        <select id="sort-filter"><option value="new">最新加入</option><option value="name">昵称排序</option></select>
+      </div>
+      <div id="notice" class="notice hidden"></div>
+      <div id="people-grid" class="people-grid">
+        <div class="empty-state">正在寻找新朋友…</div>
+      </div>
+    </section>
+
+    <section id="how" class="bottom-banner section-wrap">
+      <div><div class="eyebrow">A LITTLE INTRODUCTION</div><h2>从一次自我介绍开始。</h2><p>创建自己的公开名片，也可以随时修改或隐藏。</p></div>
+      <button id="bottom-join" class="btn btn-light">加入扩列 ↗</button>
+    </section>
+  </main>
+
+  <footer><a class="brand footer-brand" href="#"><span class="brand-mark">扩</span><span>扩列<small>FIND YOUR PEOPLE</small></span></a><span>Be kind. Be real. Be safe.</span><span>© 2026 KUOLIE</span></footer>
+
+  <div id="auth-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="auth"></div>
+    <div class="modal-card">
+      <button class="modal-close" data-close="auth">×</button>
+      <div class="eyebrow">WELCOME TO KUOLIE</div><h2 id="auth-title">欢迎加入</h2><p class="modal-sub" id="auth-sub">登录后创建你的个人名片。</p>
+      <form id="auth-form">
+        <label>邮箱<input id="auth-email" type="email" autocomplete="email" required placeholder="name@example.com"></label>
+        <label>密码<input id="auth-password" type="password" autocomplete="current-password" minlength="8" required placeholder="至少 8 位"></label>
+        <button class="btn btn-primary full" id="auth-submit">登录</button>
+      </form>
+      <p class="switch-auth"><span id="switch-hint">还没有账号？</span> <button id="switch-auth" class="inline-link">创建账号</button></p>
+      <p id="auth-message" class="form-message"></p>
+    </div>
+  </div>
+
+  <div id="profile-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="profile"></div>
+    <div class="modal-card modal-wide">
+      <button class="modal-close" data-close="profile">×</button>
+      <div class="eyebrow">YOUR INTRODUCTION</div><h2>制作个人名片</h2><p class="modal-sub">写下你想让新朋友知道的事。</p>
+      <form id="profile-form">
+        <div class="form-grid">
+          <label>昵称 *<input id="display-name" maxlength="24" required placeholder="怎么称呼你？"></label>
+          <label>年龄<input id="age" type="number" min="13" max="99" placeholder="选填"></label>
+          <label>所在地区<input id="region" maxlength="40" placeholder="例如：马来西亚 · 怡保"></label>
+          <label>兴趣爱好<input id="interests" maxlength="120" placeholder="音乐、电影、旅行…"></label>
+        </div>
+        <label>个性签名<textarea id="bio" maxlength="180" rows="3" placeholder="简单介绍一下自己…"></textarea></label>
+        <div class="privacy-row"><div><strong>公开展示我的资料</strong><small>关闭后，其他人将无法在发现页看到你。</small></div><input id="is-public" type="checkbox" checked></div>
+        <div class="contact-editor">
+          <div class="contact-title"><strong>联系方式</strong><span>每项可单独选择是否公开</span></div>
+          <div id="contact-fields"></div>
+        </div>
+        <p class="privacy-tip">安全提醒：不要填写真实住址、学校班级、证件号码或其他敏感信息。联系方式默认不公开。</p>
+        <button class="btn btn-primary full" id="save-profile">保存我的名片</button>
+        <button type="button" id="delete-profile" class="delete-link hidden">删除我的公开资料</button>
+      </form>
+      <p id="profile-message" class="form-message"></p>
+    </div>
+  </div>
+
+  <div id="detail-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="detail"></div>
+    <div class="modal-card detail-card"><button class="modal-close" data-close="detail">×</button><div id="detail-content"></div></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
