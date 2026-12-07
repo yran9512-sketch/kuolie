@@ -2,3 +2,24 @@
 .report{padding:16px 0;border-bottom:1px solid var(--line)}.report p{margin:8px 0}.report small{display:block;color:var(--muted);font-size:11px;margin-bottom:12px}.report .actions{flex-wrap:wrap}
 
 .detail-panel{margin-top:18px;padding:22px}.detail-panel h3{font-size:13px;margin:22px 0 10px;color:#c9b9f7}.detail-panel label{display:block;font-size:12px;color:#c8c2d0;margin:12px 0}.detail-panel input:not([type=checkbox]),.detail-panel textarea{display:block;width:100%;margin-top:7px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#111016;color:var(--text)}.detail-panel .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.detail-panel .check-label{display:flex;align-items:center;gap:10px}.detail-panel .check-label input{width:auto}.contact-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px;gap:12px}.detail-panel .actions{margin-top:14px;flex-wrap:wrap}
+
+/* KUOLIE 2.0 admin refresh */
+:root{--bg:#0b0910;--panel:#17111f;--line:rgba(224,202,255,.15);--muted:#a99db5;--text:#fbf8ff;--purple:#bd8cff;--pink:#e8ff70}
+body{background:radial-gradient(ellipse at 85% 0%,rgba(110,42,180,.22),transparent 38%),#0b0910}
+.shell{max-width:1320px}.card{border-radius:9px;background:linear-gradient(145deg,rgba(31,20,43,.96),rgba(17,12,23,.96));border-color:var(--line);box-shadow:7px 7px 0 rgba(99,49,150,.12)}
+.mark{border-radius:9px;background:var(--pink);box-shadow:4px 4px 0 #743dc0}
+.btn{border-radius:6px}.btn.primary{background:var(--pink);color:#170f20;box-shadow:3px 3px 0 #743dc0}
+input,textarea,select{border-radius:6px;background:#0e0a13;border-color:var(--line);color:var(--text)}
+input:focus,textarea:focus,select:focus{border-color:var(--purple);outline:none;box-shadow:0 0 0 3px rgba(189,140,255,.1)}
+.tabs{flex-wrap:wrap}.tab{border-radius:5px 5px 0 0}.tab.active{color:var(--pink);border-color:var(--pink)}
+.announcement-form{padding:18px;margin-bottom:24px;border:1px solid var(--line);border-radius:8px;background:rgba(10,7,15,.45)}
+.announcement-form label{display:block}.announcement-form textarea{width:100%;padding:12px;margin-top:8px}
+.announcement-form .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.announcement-form .check-label{display:flex;align-items:center;gap:12px}
+.announcement-form .check-label input{width:auto;margin:0}
+.announcement-form .hint{font-size:11px;margin:12px 0 0}
+.announcement-row-title{font-weight:700;white-space:normal;min-width:180px}
+.announcement-row-title small{display:block;color:var(--muted);font-weight:400;margin-top:5px}
+.badge{display:inline-block;padding:4px 7px;border-radius:4px;background:rgba(189,140,255,.13);color:#d9bcff;font-size:10px}
+.badge.urgent{background:rgba(255,90,120,.14);color:#ff8da1}.badge.important{background:rgba(232,255,112,.13);color:var(--pink)}
+@media(max-width:720px){.announcement-form .form-grid{grid-template-columns:1fr}.announcement-form{padding:12px}}
