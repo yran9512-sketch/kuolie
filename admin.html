@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111114"><title>KUOLIE Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div class="ambient a1"></div><div class="ambient a2"></div>
+<main class="shell">
+<header class="top"><a href="/" class="brand"><span class="mark">扩</span><span>KUOLIE <small>ADMIN CONSOLE</small></span></a><div class="top-right"><span id="admin-email"></span><button id="logout" class="btn quiet hidden">退出</button></div></header>
+<section id="login-panel" class="login card"><div class="eyebrow">RESTRICTED AREA</div><h1>管理员登录</h1><p>仅授权管理员账号可以访问此后台。</p><form id="login-form"><label>邮箱<input id="email" type="email" autocomplete="username" required></label><label>密码<input id="password" type="password" autocomplete="current-password" required></label><button class="btn primary full">安全登录</button></form><p id="login-message" class="message"></p></section>
+<section id="dashboard" class="hidden">
+<div class="welcome"><div><div class="eyebrow">CONTROL CENTER</div><h1>管理控制台</h1><p>管理社区成员、审核内容并维护社区秩序。</p></div><a class="btn quiet" href="/">返回网站 ↗</a></div>
+<div class="stats"><article class="card"><span>注册用户</span><strong id="stat-users">—</strong></article><article class="card"><span>公开名片</span><strong id="stat-profiles">—</strong></article><article class="card"><span>待处理举报</span><strong id="stat-reports">—</strong></article><article class="card"><span>近期操作</span><strong id="stat-actions">—</strong></article></div>
+<div class="tabs"><button class="tab active" data-tab="users">用户管理</button><button class="tab" data-tab="reports">举报管理</button><button class="tab" data-tab="logs">操作记录</button></div>
+<section class="card panel" id="users-panel"><div class="panel-head"><div><h2>用户管理</h2><p>查看账号、管理状态及处理不当资料。</p></div><input id="user-search" class="search" placeholder="搜索昵称或邮箱"></div><div class="table-wrap"><table><thead><tr><th>用户</th><th>邮箱</th><th>注册时间</th><th>状态</th><th>操作</th></tr></thead><tbody id="users-body"><tr><td colspan="5">加载中…</td></tr></tbody></table></div></section>
+<section class="card panel hidden" id="reports-panel"><div class="panel-head"><div><h2>举报管理</h2><p>处理用户提交的违规内容举报。</p></div></div><div id="reports-list" class="empty">暂无举报数据。</div></section>
+<section class="card panel hidden" id="logs-panel"><div class="panel-head"><div><h2>管理员操作记录</h2><p>记录后台执行的关键操作。</p></div></div><div class="table-wrap"><table><thead><tr><th>时间</th><th>操作</th><th>目标用户</th><th>说明</th></tr></thead><tbody id="logs-body"></tbody></table></div></section>
+<p id="global-message" class="message"></p>
+</section>
+</main>
+<script type="module" src="admin.js"></script>
+</body></html>
