@@ -36,3 +36,5 @@ using ((select auth.uid())=user_id);
 create policy "Users can create own announcement receipts"
 on public.announcement_reads for insert to authenticated
 with check ((select auth.uid())=user_id);
+
+grant all on public.announcements, public.announcement_reads to service_role;
