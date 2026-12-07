@@ -48,7 +48,7 @@ $("announcements-body").addEventListener("click",async e=>{
  if(edit){const a=(window.kuolieAnnouncements||[]).find(x=>x.id===edit.dataset.annEdit);if(!a)return;
   $("announcement-id").value=a.id;$("announcement-title").value=a.title;$("announcement-body").value=a.body;
   $("announcement-severity").value=a.severity;$("announcement-pinned").checked=!!a.pinned;
-  $("announcement-publish").value=new Date(a.publish_at).toISOString().slice(0,16);$("announcement-form").scrollIntoView({behavior:"smooth"});return;
+  $("announcement-publish").value=new Date(new Date(a.publish_at).getTime()-new Date(a.publish_at).getTimezoneOffset()*60000).toISOString().slice(0,16);$("announcement-form").scrollIntoView({behavior:"smooth"});return;
  }
  if(withdraw){if(!confirm("撤回后用户将不再看到这条公告，确认继续？"))return;
   try{await api("announcement_withdraw",{announcementId:withdraw.dataset.annWithdraw});msg("公告已撤回");await loadAnnouncements()}catch(err){msg(err.message)}
