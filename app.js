@@ -8,7 +8,7 @@ import { supabase } from './config.js';
    常量与元素引用
    ========================================================= */
 
-const PLATFORMS = ['微信', 'QQ', 'Instagram', 'Telegram', 'WhatsApp', 'LINE', 'Discord', 'X'];
+const PLATFORMS = ['微信', 'QQ', '抖音', 'Instagram', 'Telegram', 'WhatsApp', 'LINE', 'Discord', 'X'];
 // 管理员个人名片固定排在发现页最前面。
 const PINNED_PROFILE_ID = 'ed0e0a0e-21c7-4ca3-950f-78416c8099cf';
 
