@@ -739,7 +739,7 @@ async function loadAnnouncements(){
 }
 function renderAnnouncements(){
   if(!els.announcementArea)return;
-  const visible=state.announcements.filter(a=>!hasReadAnnouncement(a.id)||a.severity==='normal');
+  const visible=state.announcements.filter(a=>!hasReadAnnouncement(a.id));
   if(!visible.length){els.announcementArea.innerHTML='';return;}
   els.announcementArea.innerHTML=visible.map(a=>{
     const important=a.severity!=='normal';
@@ -753,6 +753,7 @@ function renderAnnouncements(){
   }).join('');
 }
 async function markAnnouncementRead(id){
+  if(!state.user){localStorage.setItem(announcementReadKey(id),'1');}
   if(state.user){
     state.announcementReads.add(id);
     const {error}=await supabase.from('announcement_reads').insert({announcement_id:id,user_id:state.user.id});
@@ -770,7 +771,7 @@ function bindEvents() {
     const read=e.target.closest('[data-ann-read]');
     const dismiss=e.target.closest('[data-ann-dismiss]');
     if(read)await markAnnouncementRead(read.dataset.annRead);
-    if(dismiss){localStorage.setItem(announcementReadKey(dismiss.dataset.annDismiss),'1');renderAnnouncements();}
+    if(dismiss)await markAnnouncementRead(dismiss.dataset.annDismiss);
   });
   els.detailContent.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-report-user]');
