@@ -17,7 +17,7 @@ async function loadAnnouncements(){
  const d=await api("announcements");const rows=d.announcements||[];
  $("announcements-body").innerHTML=rows.map(a=>{
   const level=a.severity==="urgent"?"紧急":a.severity==="important"?"重要":"普通";
-  const status=a.status==="published"?"已发布":a.status==="scheduled"?"定时发布":a.status==="withdrawn"?"已撤回":"草稿";
+  const status=a.status==="withdrawn"?"已撤回":new Date(a.publish_at)>new Date()?"定时发布":a.status==="scheduled"?"定时发布":"已发布";
   return `<tr><td class="announcement-row-title">${esc(a.title)}<small>${esc(new Date(a.publish_at).toLocaleString())}${a.pinned?" · 置顶":""}</small></td><td><span class="badge ${esc(a.severity)}">${level}</span></td><td>${status}</td><td>${a.read_count??0}</td><td><div class="actions"><button class="btn" data-ann-edit="${esc(a.id)}">编辑</button>${a.status!=="withdrawn"?'<button class="btn danger" data-ann-withdraw="'+esc(a.id)+'">撤回</button>':''}</div></td></tr>`;
  }).join("")||'<tr><td colspan="5">暂无公告。</td></tr>';
  window.kuolieAnnouncements=rows;
@@ -55,5 +55,5 @@ $("announcements-body").addEventListener("click",async e=>{
  }
 });
 $("reports-list").addEventListener("click",async e=>{const b=e.target.closest("[data-report]");if(!b)return;try{await api("resolve_report",{reportId:b.dataset.report,status:b.dataset.status});await loadReports();msg("举报已更新")}catch(err){msg(err.message)}});
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",async()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));["users","reports","logs"].forEach(t=>$(`${t}-panel`).classList.toggle("hidden",t!==b.dataset.tab));if(b.dataset.tab==="reports")await loadReports();if(b.dataset.tab==="logs")await loadLogs();if(b.dataset.tab==="announcements")await loadAnnouncements()}));
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",async()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));["users","reports","logs","announcements"].forEach(t=>$(`${t}-panel`).classList.toggle("hidden",t!==b.dataset.tab));if(b.dataset.tab==="reports")await loadReports();if(b.dataset.tab==="logs")await loadLogs();if(b.dataset.tab==="announcements")await loadAnnouncements()}));
 supabase.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT")showLogin()});start().catch(e=>showLogin(e.message));
