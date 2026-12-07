@@ -679,6 +679,7 @@ function detailHtml(person, contacts) {
     <div class="detail-bio">${person.bio ? esc(person.bio) : '这个人很神秘，还没有写签名。'}</div>
     ${interestsHtml}
     ${contactsHtml}
+    <button class="report-user" data-report-user="${esc(person.id)}">举报此用户</button>
   `;
 }
 
@@ -709,6 +710,23 @@ async function openDetail(id) {
    ========================================================= */
 
 function bindEvents() {
+  els.detailContent.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-report-user]');
+    if (!button) return;
+    if (!state.user) { showNotice('请先登录后再举报。', 'error'); closeModal(els.detailModal); openAuthModal('signin'); return; }
+    if (button.dataset.reportUser === state.user.id) { showNotice('不能举报自己的账号。', 'error'); return; }
+    const reasonChoice = window.prompt('举报原因：1 骚扰  2 不当/色情内容  3 冒充  4 垃圾信息  5 诈骗  6 其他', '6');
+    const reasons = { '1':'harassment', '2':'sexual', '3':'impersonation', '4':'spam', '5':'scam', '6':'other' };
+    const reason = reasons[String(reasonChoice || '').trim()];
+    if (!reason) return;
+    const details = window.prompt('补充说明（选填，最多1000字）', '') || '';
+    try {
+      const { error } = await supabase.from('reports').insert({ reporter_id: state.user.id, reported_user_id: button.dataset.reportUser, reason, details: details.slice(0,1000) });
+      if (error) throw error;
+      showNotice('举报已提交，感谢你帮助维护社区安全。');
+      closeModal(els.detailModal);
+    } catch (err) { showNotice(translateError(err), 'error'); }
+  });
   // 顶栏
   els.authOpen.addEventListener('click', () => openAuthModal('signin'));
   els.logout.addEventListener('click', handleLogout);
