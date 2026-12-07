@@ -25,6 +25,24 @@ if(action==="unban_user"){if(!uid||uid===ADMIN_ID)return json({error:"目标账�
 if(action==="send_reset"){if(!uid||uid===ADMIN_ID)return json({error:"目标账号无效"},400);const {data,error}=await db.auth.admin.getUserById(uid);if(error||!data.user.email)throw error??new Error("邮箱不存在");const {error:e}=await db.auth.resetPasswordForEmail(data.user.email,{redirectTo:"https://kuolie.netlify.app/"});if(e)throw e;await log(action,uid);return json({ok:true})}
 if(action==="delete_user"){if(!uid||uid===ADMIN_ID)return json({error:"目标账号无效"},400);const {data:target,error:targetError}=await db.auth.admin.getUserById(uid);if(targetError||!target.user?.email||b.confirmation!==target.user.email)return json({error:"邮箱确认不正确，已取消删除"},400);await log(action,uid,{permanent:true,confirmedByEmail:true});const {error}=await db.auth.admin.deleteUser(uid);if(error)throw error;return json({ok:true})}
 if(action==="resolve_report"){const id=String(b.reportId??""),status=String(b.status??"");if(!id||!["reviewed","dismissed","actioned"].includes(status))return json({error:"举报参数无效"},400);const {error}=await db.from("reports").update({status,resolved_at:new Date().toISOString()}).eq("id",id);if(error)throw error;await log(action,null,{reportId:id,status});return json({ok:true})}
+
+if(action==="announcements"){
+ const {data,error}=await db.from("announcements").select("*").order("created_at",{ascending:false}).limit(100);if(error)throw error;
+ const announcements=await Promise.all((data??[]).map(async a=>{const {count,error:ce}=await db.from("announcement_reads").select("id",{count:"exact",head:true}).eq("announcement_id",a.id);if(ce)throw ce;return {...a,read_count:count??0}}));
+ return json({announcements});
+}
+if(action==="announcement_save"){
+ const id=typeof b.announcementId==="string"?b.announcementId:"",title=String(b.title??"").trim(),body=String(b.body??"").trim(),severity=String(b.severity??"normal"),publishAt=String(b.publishAt??"");
+ const date=new Date(publishAt);if(title.length<1||title.length>80||body.length<1||body.length>2000||!["normal","important","urgent"].includes(severity)||!publishAt||Number.isNaN(date.getTime()))return json({error:"公告内容或发布时间无效"},400);
+ const status=date.getTime()>Date.now()?"scheduled":"published",payload={title,body,severity,pinned:b.pinned===true,publish_at:date.toISOString(),status,updated_at:new Date().toISOString()};
+ const result=id?await db.from("announcements").update(payload).eq("id",id).select("id").single():await db.from("announcements").insert({...payload,created_by:ADMIN_ID}).select("id").single();
+ if(result.error)throw result.error;await log(id?"announcement_update":"announcement_create",null,{announcementId:result.data.id,title,severity,status});return json({ok:true,id:result.data.id});
+}
+if(action==="announcement_withdraw"){
+ const id=String(b.announcementId??"");if(!id)return json({error:"公告 ID 无效"},400);
+ const {error}=await db.from("announcements").update({status:"withdrawn",updated_at:new Date().toISOString()}).eq("id",id);if(error)throw error;
+ await log("announcement_withdraw",null,{announcementId:id});return json({ok:true});
+}
 return json({error:"不支持的操作"},400)
 }catch(e){console.error("admin action failed",e);return json({error:e instanceof Error?e.message:"后台操作失败"},500)}
 });
