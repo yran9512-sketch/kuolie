@@ -765,13 +765,8 @@ async function init() {
   bindEvents();
   applyAuthMode();
 
-  const { data, error } = await supabase.auth.getSession();
-  if (error) console.warn('[auth] 读取会话失败：', error.message);
-
-  await syncAuth(data?.session ?? null);
-  await loadPeople();
-
-  // 跨标签页 / Token 刷新时的状态同步（只做轻量处理，避免死锁）
+  // 先订阅状态变化，避免页面初始化期间错过登录/退出事件。
+  // 回调内不直接调用 Supabase 查询，放到下一个任务中执行，避免 Auth 锁死。
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
       state.session = null;
@@ -779,11 +774,35 @@ async function init() {
       state.profile = null;
       state.contacts = [];
       refreshAuthUI();
-    } else if (event === 'TOKEN_REFRESHED' && session) {
+      window.setTimeout(() => { void loadPeople(); }, 0);
+      return;
+    }
+
+    if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+      state.session = session ?? null;
+      state.user = session?.user ?? null;
+      refreshAuthUI();
+      window.setTimeout(() => {
+        void (async () => {
+          await loadMyProfile();
+          refreshAuthUI();
+          await loadPeople();
+        })();
+      }, 0);
+      return;
+    }
+
+    if (event === 'TOKEN_REFRESHED' && session) {
       state.session = session;
       state.user = session.user;
     }
   });
+
+  const { data, error } = await supabase.auth.getSession();
+  if (error) console.warn('[auth] 读取会话失败：', error.message);
+
+  await syncAuth(data?.session ?? null);
+  await loadPeople();
 }
 
 init().catch((err) => {
