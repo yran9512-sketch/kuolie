@@ -9,6 +9,8 @@ import { supabase } from './config.js';
    ========================================================= */
 
 const PLATFORMS = ['微信', 'QQ', 'Instagram', 'Telegram', 'WhatsApp', 'LINE', 'Discord', 'X'];
+// 管理员个人名片固定排在发现页最前面。
+const PINNED_PROFILE_ID = 'ed0e0a0e-21c7-4ca3-950f-78416c8099cf';
 
 const LIMITS = {
   nickname: 24,
@@ -585,8 +587,10 @@ function filterPeople() {
       String(a.nickname ?? '').localeCompare(String(b.nickname ?? ''), 'zh-Hans-CN')
     );
   }
-  // 'new' 已在服务端按 created_at 倒序返回
+  // 无论选择最新加入还是昵称排序，管理员名片都优先置顶。
+  list.sort((a, b) => Number(b.id === PINNED_PROFILE_ID) - Number(a.id === PINNED_PROFILE_ID));
 
+  // 'new' 已在服务端按 created_at 倒序返回
   return list;
 }
 
@@ -599,11 +603,11 @@ function cardHtml(person) {
   const bio = person.bio ? esc(person.bio) : '这个人很神秘，还没有写签名。';
 
   return `
-    <article class="person-card" data-id="${esc(person.id)}" tabindex="0" role="button" aria-label="查看 ${esc(person.nickname)} 的名片">
+    <article class="person-card ${person.id === PINNED_PROFILE_ID ? 'is-pinned' : ''}" data-id="${esc(person.id)}" tabindex="0" role="button" aria-label="查看 ${esc(person.nickname)} 的名片">
       <div class="person-top">
         <div class="avatar">${esc(initialOf(person.nickname))}</div>
         <div>
-          <div class="person-name">${esc(person.nickname)}</div>
+          <div class="person-name">${esc(person.nickname)}${person.id === PINNED_PROFILE_ID ? '<span class="pinned-label">创始人</span>' : ''}</div>
           <div class="person-meta">${esc(meta)}</div>
         </div>
       </div>
